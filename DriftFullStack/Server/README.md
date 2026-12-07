@@ -7,6 +7,7 @@ The backend is built with Node.js, Express, TypeScript, and Mongoose, and expose
 ## Overview
 
 Drift is designed around a core idea: every journal entry should be more than plain text. The backend captures and stores context such as:
+
 - user identity
 - journal content
 - mood score
@@ -21,6 +22,7 @@ This makes later features like entry analysis, map views, and personal insights 
 ## Main Backend Features
 
 ### 1. User Authentication
+
 - User registration with hashed password storage
 - Login with email/password validation
 - JWT token generation on successful login
@@ -28,6 +30,7 @@ This makes later features like entry analysis, map views, and personal insights 
 - Error handling for invalid, expired, or missing tokens
 
 ### 2. Journal Entry Management
+
 - Create entries for authenticated users
 - Fetch all entries for a user
 - Fetch a single entry by ID
@@ -35,11 +38,13 @@ This makes later features like entry analysis, map views, and personal insights 
 - Filter entries by mood and paginate results
 
 ### 3. Geolocation + Reverse Geocoding
+
 - Accepts latitude and longitude from the client
 - Uses Nominatim/OpenStreetMap reverse geocoding to determine place information
 - Builds a readable `placeName` such as `City, State`
 
 ### 4. Weather Integration
+
 - Calls the OpenWeather API based on user location
 - Stores weather information like:
   - temperature
@@ -48,11 +53,13 @@ This makes later features like entry analysis, map views, and personal insights 
 - Helps connect mood and journaling to real-world environmental context
 
 ### 5. Time-of-Day Classification
+
 - Determines the session of the day based on the current hour
 - Stores a `timeOfDay` value in the entry
 - Supports later pattern analysis (for example: morning reflections vs evening journaling)
 
 ### 6. Data Validation and Security
+
 - Input validation using Zod schemas
 - Protected API routes with JWT verification
 - Rate limiting on login requests
@@ -62,12 +69,14 @@ This makes later features like entry analysis, map views, and personal insights 
 ## API Structure
 
 ### Auth Routes
+
 Base path: `/api/auth`
 
 - `POST /api/auth/register` — register a new user
 - `POST /api/auth/login` — login and receive JWT token
 
 ### Entry Routes
+
 Base path: `/api/entries`
 
 - `GET /api/entries` — fetch user entries
@@ -111,14 +120,18 @@ Server/
 ## Database Design
 
 ### User Model
+
 Stores:
+
 - `name`
 - `email`
 - `passwordHash`
 - `createdAt`
 
 ### Entry Model
+
 Stores:
+
 - `userId`
 - `content`
 - `mood`
@@ -133,12 +146,16 @@ The entry is linked to a specific user so each user can only access their own jo
 ## External Services Used
 
 ### OpenStreetMap / Nominatim
+
 Used for reverse geocoding:
+
 - converts latitude/longitude into readable regional information
 - helps identify locality and state
 
 ### OpenWeather API
+
 Used for live weather data:
+
 - temperature in Celsius
 - condition name
 - icon code
@@ -146,6 +163,7 @@ Used for live weather data:
 ## Security and Reliability
 
 The backend includes the following protections and quality checks:
+
 - hashed passwords using bcrypt
 - JWT-based authorization
 - request validation with Zod
@@ -191,3 +209,13 @@ npm run build
 This backend is the foundation for Drift’s “memory map” concept: journal entries are stored with context, not just text. That allows the frontend and future analytics features to reconstruct user behavior across locations, weather conditions, and time-of-day patterns.
 
 The current server is focused on the MVP flow: authentication, secure journal entry storage, weather/geolocation enrichment, and protected access to each user’s data.
+
+Status code Meaning When to use
+400 Bad Request -> Invalid request -> Missing or invalid input
+401 Unauthorized -> Authentication required / invalid Invalid or missing token
+403 Forbidden Access -> denied -> User doesn't have permission
+404 Not Found -> Resource not found -> User ID doesn't exist
+405 Method Not Allowed -> HTTP method not supported -> GET not allowed on an endpoint
+409 Conflict -> Resource conflict -> Email already exists
+422 Unprocessable Content -> Validation failed -> Invalid field values
+429 Too Many Requests -> Too many requests -> Rate limit exceeded
