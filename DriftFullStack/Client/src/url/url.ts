@@ -6,3 +6,6 @@ export const REGISTER_API = "/api/auth/register";
 
 //addEntry
 export const ENTRY_API = "/api/entries";
+
+//refresh token
+export const REFRESH_API = "/api/auth/refresh";
