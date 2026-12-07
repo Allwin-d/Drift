@@ -1,5 +1,6 @@
 import axios, { type InternalAxiosRequestConfig } from "axios";
 import { LOGIN_API, REFRESH_API } from "../url/url";
+import toast from "react-hot-toast";
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_BACKEND_URL,
@@ -99,8 +100,38 @@ api.interceptors.response.use(
       }
     }
 
-    if (error.response?.status === 500) {
-      console.log("Something went wrong on the server");
+    if (error.code === "ECONNABORTED") {
+      toast.error("Requested Time out");
+    } else if (!error.response) {
+      toast.error("Unable to connect to server");
+    } else if (error.response.status === 400 && error.response.status === 500) {
+      switch (error.response.status) {
+        case 401:
+          toast.error("Unauthorized");
+          break;
+        case 403:
+          toast.error("Forbidden Access");
+          break;
+        case 404:
+          toast.error("Not Found");
+          break;
+        case 405:
+          toast.error("Method Not allowed");
+          break;
+        case 409:
+          toast.error("Resource Conflict");
+          break;
+        case 422:
+          toast.error("Unprocessable content");
+          break;
+        case 429:
+          toast.error("Too many Requests");
+          break;
+        default:
+          toast.error("Something went wrong with your request");
+      }
+    } else if (error.response.status >= 500) {
+      toast.error("Something went wrong on the server ");
     }
 
     return Promise.reject(error);
