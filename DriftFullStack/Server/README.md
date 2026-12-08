@@ -1,8 +1,6 @@
 # Drift Server
 
-This is the backend API for Drift, the personal journaling application that connects user entries to place, time, weather, and emotional context. The server handles authentication, journal entry creation, weather/geolocation enrichment, and secure data persistence with MongoDB.
-
-The backend is built with Node.js, Express, TypeScript, and Mongoose, and exposes REST endpoints for the frontend client.
+The Drift server is an Express 5 and TypeScript REST API backed by MongoDB/Mongoose. It handles authentication, protected journal entry CRUD, geospatial queries, reverse geocoding, weather enrichment, and refresh-token sessions.
 
 ## Overview
 
@@ -23,19 +21,24 @@ This makes later features like entry analysis, map views, and personal insights 
 
 ### 1. User Authentication
 
-- User registration with hashed password storage
-- Login with email/password validation
-- JWT token generation on successful login
-- Protected routes using an authorization middleware
-- Error handling for invalid, expired, or missing tokens
+- user registration with bcrypt password hashing
+- login by email and password
+- 1-hour JWT access tokens
+- 7-day refresh tokens
+- refresh-token values stored as hashes in MongoDB
+- HTTP-only `session_id` refresh cookie
+- refresh-token expiry and revocation checks
+- login rate limiting: 5 attempts per 15 minutes
+- Bearer access-token middleware for protected routes
 
 ### 2. Journal Entry Management
 
-- Create entries for authenticated users
-- Fetch all entries for a user
-- Fetch a single entry by ID
-- Delete entries with ownership validation
-- Filter entries by mood and paginate results
+- create entries for the authenticated user
+- fetch entries with descending creation date
+- optional `page`, `limit`, and `mood` query parameters
+- fetch an owned single entry
+- delete an owned entry
+- find nearby owned entries with MongoDB geospatial aggregation
 
 ### 3. Geolocation + Reverse Geocoding
 
@@ -65,6 +68,9 @@ This makes later features like entry analysis, map views, and personal insights 
 - Rate limiting on login requests
 - CORS enabled for the frontend origin
 - Ownership checks before deleting or accessing another user’s entry
+- hashed refresh tokens and TTL cleanup
+- Mongoose 2dsphere entry-location index
+- Mongoose descending user/createdAt index
 
 ## API Structure
 
@@ -74,15 +80,21 @@ Base path: `/api/auth`
 
 - `POST /api/auth/register` — register a new user
 - `POST /api/auth/login` — login and receive JWT token
+- `POST /api/auth/refresh` — issue a new access token using the HTTP-only refresh cookie
 
 ### Entry Routes
 
 Base path: `/api/entries`
 
-- `GET /api/entries` — fetch user entries
-- `POST /api/entries` — create a new journal entry
-- `GET /api/entries/:id` — fetch a single entry
-- `DELETE /api/entries/:id` — delete an entry
+- `GET /api/entries?page=1&limit=10&mood=5` - fetch entries
+- `POST /api/entries` - create an entry
+- `GET /api/entries/nearby?lat=<lat>&lng=<lng>&radius=<meters>` - fetch nearby entries
+- `GET /api/entries/:id` - fetch an owned entry
+- `DELETE /api/entries/:id` - delete an owned entry
+
+All entry routes require `Authorization: Bearer <access-token>`.
+
+Nearby entries are limited to 10 results and default to a 5,000-meter radius.
 
 ## Server Architecture
 
@@ -178,10 +190,13 @@ The server depends on environment variables such as:
 
 ```bash
 PORT=6969
-MONGO_DB_CREDENTIALS=your_mongodb_connection_string
-JWT_SECRET_KEY=your_jwt_secret
-OPEANWEATHER_API_KEY=your_weather_api_key
+MONGO_DB_CREDENTIALS=mongodb_connection_string
+ACCESS_TOKEN_SECRET=your_access_token_secret
+JWT_SECRET_KEY=your_access_token_secret
+OPEANWEATHER_API_KEY=your_openweather_api_key
 ```
+
+Set `ACCESS_TOKEN_SECRET` and `JWT_SECRET_KEY` to the same value: the auth controller signs tokens with `ACCESS_TOKEN_SECRET`, and `auth.middleware.ts` verifies them with `JWT_SECRET_KEY`.
 
 ## Local Development
 
@@ -202,13 +217,14 @@ http://localhost:6969
 
 ```bash
 npm run build
+npm start
 ```
+
+`npm start` executes `node dist/server.js` after the TypeScript build.
 
 ## Notes
 
-This backend is the foundation for Drift’s “memory map” concept: journal entries are stored with context, not just text. That allows the frontend and future analytics features to reconstruct user behavior across locations, weather conditions, and time-of-day patterns.
-
-The current server is focused on the MVP flow: authentication, secure journal entry storage, weather/geolocation enrichment, and protected access to each user’s data.
+The backend is focused on the implemented MVP: authentication, refresh sessions, secure journal entry storage, weather/geolocation enrichment, entry filtering, and protected access to each user’s data.
 
 Status code Meaning When to use
 400 Bad Request -> Invalid request -> Missing or invalid input

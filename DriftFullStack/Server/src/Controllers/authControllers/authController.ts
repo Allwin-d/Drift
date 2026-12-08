@@ -2,6 +2,10 @@ import type { NextFunction, Request, Response } from "express";
 import User from "../../Models/UserModel/User.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
+import { hashRefreshToken } from "../../Utils/hashRefreshToken.utils.js";
+import { generateRefreshToken } from "../../Utils/generateRefreshToken.utils.js";
+import Refresh from "../../Models/RefreshTokenSchema/RefreshToken.js";
+import mongoose from "mongoose";
 
 const register = async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -59,11 +63,12 @@ const login = async (req: Request, res: Response, next: NextFunction) => {
       });
     }
 
-    const SECRET_KEY = process.env.JWT_SECRET_KEY; //SECRET KEY
+    const SECRET_KEY = process.env.ACCESS_TOKEN_SECRET; //SECRET KEY
     if (!SECRET_KEY) {
       throw new Error("Secret Key not Found");
     }
     const token = jwt.sign(
+      //ACCESS TOKEN GENERATION LASTING FOR 1 HOUR
       //jwt.sign received 3 arguments , first arg receives payload , second received secret key and third receives expiration time
       {
         _id: user._id,
@@ -75,24 +80,17 @@ const login = async (req: Request, res: Response, next: NextFunction) => {
       { expiresIn: "1hr" },
     );
 
-    const REFRESH_SECRET_KEY = process.env.JWT_REFRESH_SECRET_KEY;
+    const refreshToken = generateRefreshToken();
 
-    if (!REFRESH_SECRET_KEY) {
-      throw new Error("Refresh Secret Key not Found");
-    }
+    const hashedRefreshToken = hashRefreshToken(refreshToken);
 
-    const refreshToken = jwt.sign(
-      {
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-        createdAt: user.createdAt,
-      },
-      REFRESH_SECRET_KEY,
-      { expiresIn: "7d" },
-    );
+    const expiryDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
-    await User.findByIdAndUpdate(user._id, { refreshToken: refreshToken });
+    await Refresh.create({
+      userId: user._id,
+      tokenHash: hashedRefreshToken,
+      expiresAt: expiryDate,
+    });
 
     return res
       .cookie("session_id", refreshToken, {
@@ -130,45 +128,41 @@ const refresh = async (req: Request, res: Response, next: NextFunction) => {
       });
     }
 
-    // 2. Get refresh secret
-    const REFRESH_SECRET_KEY = process.env.JWT_REFRESH_SECRET_KEY;
+    // 2. Hash the received refresh token
+    const hashedToken = hashRefreshToken(refreshToken);
 
-    if (!REFRESH_SECRET_KEY) {
-      throw new Error("Refresh Secret Key not Found");
-    }
+    // 3. Find the existing refresh token in MongoDB
+    const refreshDocument = await Refresh.findOne({
+      tokenHash: hashedToken,
+      revoked: false,
+      expiresAt: { $gt: new Date() },
+    });
 
-    // 3. Verify refresh token
-    let decoded: jwt.JwtPayload;
-
-    try {
-      decoded = jwt.verify(refreshToken, REFRESH_SECRET_KEY) as jwt.JwtPayload;
-    } catch {
+    if (!refreshDocument) {
       return res.status(401).json({
         success: false,
-        message: "Invalid or expired refresh token",
+        message: "Invalid, expired or revoked refresh token",
       });
     }
 
-    // 4. Check refresh token in database
-    const user = await User.findOne({
-      _id: decoded._id,
-      refreshToken: refreshToken,
-    });
+    // 4. Find the associated user
+    const user = await User.findById(refreshDocument.userId);
 
     if (!user) {
       return res.status(401).json({
         success: false,
-        message: "Refresh token does not exist",
+        message: "User not found",
       });
     }
 
-    // 5. Generate new access token
-    const SECRET_KEY = process.env.JWT_SECRET_KEY;
+    // 5. Get access token secret
+    const SECRET_KEY = process.env.ACCESS_TOKEN_SECRET;
 
     if (!SECRET_KEY) {
       throw new Error("Access Secret Key not Found");
     }
 
+    // 6. Generate new access token
     const newAccessToken = jwt.sign(
       {
         _id: user._id,
@@ -180,15 +174,128 @@ const refresh = async (req: Request, res: Response, next: NextFunction) => {
       { expiresIn: "1hr" },
     );
 
-    // 6. Return new access token
-    return res.status(200).json({
-      success: true,
-      message: "Access token refreshed successfully",
-      accessToken: newAccessToken,
-    });
+    // 7. Generate a new refresh token
+    const newRefreshToken = generateRefreshToken();
+
+    // 8. Hash the new refresh token
+    const newHashedToken = hashRefreshToken(newRefreshToken);
+
+    // 9. Calculate new refresh token expiry
+    const expiryDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    // 10. Rotate refresh token using MongoDB transaction
+    const session = await mongoose.startSession();
+
+    let rotationSucceeded = false;
+
+    try {
+      await session.withTransaction(async () => {
+        rotationSucceeded = false;
+
+        // Revoke the old refresh token
+        const revokeResult = await Refresh.updateOne(
+          {
+            _id: refreshDocument._id,
+            revoked: false,
+            expiresAt: { $gt: new Date() },
+          },
+          {
+            $set: { revoked: true },
+          },
+          { session },
+        );
+
+        // Ensure the old token was successfully revoked
+        if (revokeResult.modifiedCount !== 1) {
+          return;
+        }
+
+        // Store the new refresh token hash
+        await Refresh.create(
+          [
+            {
+              userId: user._id,
+              tokenHash: newHashedToken,
+              expiresAt: expiryDate,
+              revoked: false,
+            },
+          ],
+          { session },
+        );
+
+        rotationSucceeded = true;
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    if (!rotationSucceeded) {
+      return res.status(401).json({
+        success: false,
+        message: "Refresh token has already been used",
+      });
+    }
+
+    // 11. Send new refresh token through HTTP-only cookie
+    return res
+      .cookie("session_id", newRefreshToken, {
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict",
+      })
+      .status(200)
+      .json({
+        success: true,
+        message: "Access token refreshed successfully",
+        accessToken: newAccessToken,
+      });
   } catch (error) {
     next(error);
   }
 };
 
-export { register, login, refresh };
+const logout = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    // 1. Get refresh token from HTTP-only cookie
+    const refreshToken = req.cookies?.session_id;
+
+    if (!refreshToken) {
+      return res.status(200).json({
+        success: true,
+        message: "User already logged out",
+      });
+    }
+
+    // 2. Hash the refresh token
+    const hashedToken = hashRefreshToken(refreshToken);
+
+    // 3. Revoke the refresh token in database
+    await Refresh.findOneAndUpdate(
+      {
+        tokenHash: hashedToken,
+        revoked: false,
+      },
+      {
+        $set: { revoked: true },
+      },
+    );
+
+    // 4. Clear the refresh token cookie
+    return res
+      .clearCookie("session_id", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict",
+      })
+      .status(200)
+      .json({
+        success: true,
+        message: "User logged out successfully",
+      });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export { register, login, refresh, logout };

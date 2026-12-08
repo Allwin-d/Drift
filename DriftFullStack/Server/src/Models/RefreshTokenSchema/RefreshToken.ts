@@ -1,4 +1,4 @@
-import mongoose, { Types } from "mongoose";
+import mongoose from "mongoose";
 
 export const RefreshTokenSchema = new mongoose.Schema({
   userId: {
@@ -21,3 +21,6 @@ export const RefreshTokenSchema = new mongoose.Schema({
 });
 
 RefreshTokenSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
+const Refresh = mongoose.model("Refresh", RefreshTokenSchema);
+export default Refresh;

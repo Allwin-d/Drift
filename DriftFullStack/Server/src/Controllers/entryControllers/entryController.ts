@@ -3,7 +3,7 @@ import Entry from "../../Models/EntrySchema/Entry.js";
 import type { filterObjType, userType } from "./entryController.types.js";
 import geoCoding from "../../Services/geoCoding/geoCoding.service.js";
 import getWeather from "../../Services/weather/weather.service.js";
-import { sessionRange } from "../../Utils/utilityFunctions.js";
+import { sessionRange } from "../../Utils/sessionRange.utils.js";
 import type { sessionOfDayEnum } from "../../Models/EntrySchema/entrySchema.types.js";
 import { createEntryValidation } from "../../Validations/entryValidation.js";
 import { Types } from "mongoose";
