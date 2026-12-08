@@ -1,6 +1,5 @@
 import mongoose, { Types } from "mongoose";
 import { sessionOfDayEnum } from "./entrySchema.types.js";
-import { required } from "zod/mini";
 
 export const entrySchema = new mongoose.Schema({
   userId: {
