@@ -10,9 +10,30 @@ import {
 } from "../constants/constantVariables";
 import AppTitle from "./AppTitle/AppTitle";
 import { useNavigate } from "react-router-dom";
+import api from "../api/axios";
+import { LOGOUT_API } from "../url/url";
+import toast from "react-hot-toast";
+import { queryClient } from "../lib/queryClient";
 
 const Navbar = () => {
   const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    try {
+      const response = await api.post(LOGOUT_API);
+      console.log("Logout Response : ", response);
+    } catch (error: unknown) {
+      if (error instanceof Error) {
+        toast.error(error.message);
+      } else {
+        toast.error("Something went wrong");
+      }
+    } finally {
+      localStorage.removeItem("token");
+      queryClient.clear();
+      navigate("/");
+    }
+  };
 
   return (
     <nav className="w-full bg-blue-950 text-gray-400">
@@ -53,7 +74,10 @@ const Navbar = () => {
             <PiFireBold className="mt-0.5" />
             <p>{SEVEN_DAY_STREAK}</p>
           </div>
-          <button className="rounded-full border-2 border-white/30 px-4 py-2 text-sm text-white transition hover:border-yellow-400 hover:text-yellow-400 sm:text-base">
+          <button
+            className="rounded-full border-2 border-white/30 px-4 py-2 text-sm text-white transition hover:border-yellow-400 hover:text-yellow-400 sm:text-base"
+            onClick={handleLogout}
+          >
             {LOG_OUT}
           </button>
         </div>

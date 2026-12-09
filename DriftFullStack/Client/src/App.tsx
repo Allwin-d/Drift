@@ -2,17 +2,16 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Register from "./pages/Register/Register";
 import Login from "./pages/Login/Login";
 import Dashboard from "./pages/Dashboard/Dashboard";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "react-hot-toast";
 import Entries from "./pages/Entries/Entries";
 import NewEntry from "./pages/NewEntry/NewEntry";
 import EntryDetail from "./pages/EntryDetail/EntryDetail";
 import Map from "./pages/Map/Map";
 import MainLayout from "./layouts/MainLayout";
+import { queryClient } from "./lib/queryClient";
 
 export const App = () => {
-  const queryClient = new QueryClient();
-
   return (
     <QueryClientProvider client={queryClient}>
       <Toaster position="top-center" />
