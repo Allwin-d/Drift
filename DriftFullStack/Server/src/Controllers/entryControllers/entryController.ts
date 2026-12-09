@@ -118,6 +118,7 @@ export const getEntries = async (
     return res.status(200).json({
       success: true,
       message: "User Entries fetched successfully",
+      totalEntries: userEntries.length,
       data: userEntries,
     });
   } catch (error) {
