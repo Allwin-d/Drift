@@ -1,19 +1,18 @@
 # Drift Client
 
-This is the frontend application for Drift, a personal journaling app designed to capture context around each written entry — including location, weather, and time of day — so users can identify patterns in their mood and habits over time.
-
-The client is built with React + TypeScript + Vite and uses Tailwind CSS for styling, React Router for navigation, TanStack Query for data fetching, and Leaflet for geo-visualization.
+The Drift client is a React 19 and TypeScript single-page application for writing location-aware journal entries and visualizing them on maps.
 
 ## Overview
 
 Drift turns journaling into a spatial and emotional timeline. Every entry can be tied to a location, and the app is structured around the idea of turning personal reflections into something viewable, searchable, and analyzable over time.
 
-Core concepts in the frontend:
-- Authentication flow for existing users and new accounts
-- Journal entry creation with geolocation capture
-- Entry listing and detail views
-- Map-based visualization of entries
-- Dashboard/insight-oriented surfaces for future analytics
+Core capabilities:
+- account registration and login
+- JWT access-token storage and refresh
+- geolocation-aware journal entry creation
+- entry timeline, details, and deletion
+- dashboard with recent entries and map preview
+- mood-filtered maps with pin and heatmap modes
 
 ## Key Features Added
 
@@ -51,18 +50,34 @@ Core concepts in the frontend:
 - Uses OpenStreetMap tiles for map background data
 - Designed to support visualization of journal entries across locations
 
-### 5. Routing and Navigation
-- App-level routing configured in `App.tsx`
-- Routes include:
-  - `/` → Login
-  - `/register` → Register
-  - `/entries` → Journal entries list
-  - `/entries/new` → Create a new entry
-  - `/entryDetail/:id` → Individual entry detail
-  - `/dashboard` → Dashboard screen
-  - `/map` → Map view
+### 5. Dashboard
+- Greeting based on the current time of day
+- Current date and weekday
+- Recent five-entry list
+- Map preview containing up to 100 entries
+- New-entry shortcut
+- Streak UI is currently display-only
 
-### 6. Shared Frontend Structure
+### 6. Map Experience
+- Mood filter buttons for moods 1-5 plus All
+- React Leaflet OpenStreetMap tiles
+- Automatic map bounds for matching entries
+- Custom entry markers with detailed popups
+- Pin and heatmap display modes
+- Empty-filter state with reset action
+- Entry links that open the detail route
+
+### 7. Routing and Navigation
+- `/` - Login
+- `/register` - Register
+- `/dashboard` - Dashboard
+- `/entries` - Journal entries list
+- `/entries/new` - Create an entry
+- `/entryDetail/:id` - Entry detail and deletion
+- `/map` - Mood-filtered map
+- Dashboard, Entries, and Map are wrapped by the shared navbar layout
+
+### 8. Shared Frontend Structure
 - Reusable constants and labels are centralized in `src/constants/constantVariables.ts`
 - Utility helpers are placed in `src/utils`
 - API communication is managed in `src/api`
@@ -72,12 +87,13 @@ Core concepts in the frontend:
 
 - React 19
 - TypeScript
-- Vite
+- Vite 8
 - Tailwind CSS
-- React Router DOM
+- React Router DOM 7
 - Axios
 - TanStack Query
 - Leaflet + React Leaflet
+- Leaflet Heat
 - React Hot Toast
 - React Icons
 
@@ -104,7 +120,7 @@ Client/
 │  │  ├─ NewEntry/
 │  │  ├─ EntryDetail/
 │  │  ├─ Map/
-│  │  └─ Dashboard.tsx
+│  │  └─ Dashboard/
 │  ├─ url/
 │  ├─ utils/
 │  ├─ App.tsx
@@ -119,9 +135,15 @@ Client/
 2. User writes a journal entry and captures location + mood.
 3. Entry is submitted to the backend via the API layer.
 4. The entry appears in the entries list.
-5. The app can surface the entry on the map and in later analytics-focused views.
+5. The entry appears in the dashboard and entries list and can be opened as a detail or shown on the map.
 
 ## Local Development
+
+Create `.env` in the `Client` folder:
+
+```bash
+VITE_BACKEND_URL=http://localhost:6969
+```
 
 From the `Client` folder:
 
@@ -136,10 +158,17 @@ Then open the local Vite URL shown in the terminal (usually `http://localhost:51
 
 ```bash
 npm run build
+npm run preview
 ```
 
-## Notes
+The build runs `tsc -b && vite build`.
 
-This client is actively evolving around the Drift concept of journaling as place-aware memory. The map and geolocation work are especially important because they connect user reflections to a physical context, which is a core part of the product vision.
+## API Behavior
 
-The app is already structured for future analytics expansion, including correlation and insight views based on weather, location, time, and emotional state.
+The shared Axios instance:
+- uses `VITE_BACKEND_URL` as the API base
+- sends the stored access token as `Authorization: Bearer <token>`
+- includes credentials for the refresh-cookie flow
+- retries a 401 request after refreshing `/api/auth/refresh`
+- removes the local access token if refresh fails
+- provides connection, timeout, 4xx, and 5xx toast feedback
