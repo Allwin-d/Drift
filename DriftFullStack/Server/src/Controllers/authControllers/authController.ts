@@ -6,6 +6,7 @@ import { hashRefreshToken } from "../../Utils/hashRefreshToken.utils.js";
 import { generateRefreshToken } from "../../Utils/generateRefreshToken.utils.js";
 import Refresh from "../../Models/RefreshTokenSchema/RefreshToken.js";
 import mongoose from "mongoose";
+import { getAccessTokenSecret } from "../../Utils/getAccessTokenSecret.utils.js";
 
 const register = async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -63,7 +64,7 @@ const login = async (req: Request, res: Response, next: NextFunction) => {
       });
     }
 
-    const SECRET_KEY = process.env.ACCESS_TOKEN_SECRET; //SECRET KEY
+    const SECRET_KEY = getAccessTokenSecret();
     if (!SECRET_KEY) {
       throw new Error("Secret Key not Found");
     }
@@ -156,7 +157,7 @@ const refresh = async (req: Request, res: Response, next: NextFunction) => {
     }
 
     // 5. Get access token secret
-    const SECRET_KEY = process.env.ACCESS_TOKEN_SECRET;
+    const SECRET_KEY = getAccessTokenSecret();
 
     if (!SECRET_KEY) {
       throw new Error("Access Secret Key not Found");

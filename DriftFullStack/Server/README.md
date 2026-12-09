@@ -196,7 +196,7 @@ JWT_SECRET_KEY=your_access_token_secret
 OPEANWEATHER_API_KEY=your_openweather_api_key
 ```
 
-Set `ACCESS_TOKEN_SECRET` and `JWT_SECRET_KEY` to the same value: the auth controller signs tokens with `ACCESS_TOKEN_SECRET`, and `auth.middleware.ts` verifies them with `JWT_SECRET_KEY`.
+Set `ACCESS_TOKEN_SECRET` in the deployment environment (Render: **Service → Environment**) to a long, random secret. For backward compatibility, the server also accepts `JWT_SECRET_KEY` if `ACCESS_TOKEN_SECRET` is not set. If both are set, `ACCESS_TOKEN_SECRET` takes precedence for signing and verification. Restart/redeploy the service after changing environment variables.
 
 ## Local Development
 

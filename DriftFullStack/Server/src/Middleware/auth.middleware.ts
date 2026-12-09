@@ -1,12 +1,13 @@
 import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
+import { getAccessTokenSecret } from "../Utils/getAccessTokenSecret.utils.js";
 
 const verifyToken = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const authHeader = req.headers["authorization"]; //gets the headers -> authorization which is a key
     const token = authHeader && authHeader.split(" ")[1]; //gets only the token , and neglects the String [bearer]
 
-    const SECRET_KEY = process.env.JWT_SECRET_KEY;
+    const SECRET_KEY = getAccessTokenSecret();
     if (!SECRET_KEY) {
       return res.status(500).json({
         success: false,
