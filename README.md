@@ -1,24 +1,8 @@
 # Drift
 
-Drift is a personal journaling and geospatial reflection app that captures the context around each entry — including location, weather, time of day, and emotional mood — and helps users discover patterns over time.
+Drift is a full-stack, location-aware personal journal. It connects journal text and mood scores (1-5) with GPS coordinates, reverse-geocoded place names, live weather, and the time of day.
 
-The core idea is simple: instead of writing a journal as isolated text, Drift turns each entry into a meaningful moment tied to a place and environment. Over time, users can spot patterns like:
-- when they feel most positive
-- which places lift their mood
-- whether weather or time of day affects their writing
-- which locations show up most often in their journal history
-
-## Product Vision
-
-Drift sits between a journaling app and a personal geospatial analytics tool. It is part reflective diary, part location-aware memory map, and part self-awareness dashboard.
-
-Examples of the product experience:
-- write an entry from your current location
-- automatically capture GPS coordinates
-- fetch the current weather and place name
-- record your mood and time of day
-- revisit entries in a timeline or on a map
-- later identify emotional patterns by place and season
+The application currently includes account authentication, journal entry CRUD, a dashboard, a paginated/filterable entries API, a map with mood filtering and heatmap support, and automatic 401 access-token refresh.
 
 ## Project Structure
 
@@ -42,61 +26,70 @@ Drift/
 ## Tech Stack
 
 ### Client
-- React
+- React 19
 - TypeScript
 - Vite
 - Tailwind CSS
-- React Router
-- React Leaflet
-- TanStack Query
 - Axios
+- TanStack React Query
+- React Router 7
+- React Leaflet + Leaflet
+- Leaflet Heat
 - React Hot Toast
 - React Icons
 
 ### Server
 - Node.js
-- Express.js
+- Express 5
 - TypeScript
 - MongoDB
 - Mongoose
-- JWT authentication
-- bcrypt
-- Axios
-- Zod validation
+- JWT access tokens
+- HTTP-only refresh-token cookies
+- bcrypt password hashing
+- Zod request validation
+- Multer and Cloudinary dependencies
 - OpenStreetMap / Nominatim
 - OpenWeather API
 
 ## Features
 
 ### Frontend
-- user login and registration
-- journal entry creation with mood tracking
-- geolocation capture
-- map visualization of entries
-- entry listing and detail views
-- dashboard and insight-oriented screens for future analytics
+- responsive login and registration screens
+- 1-5 mood and journal text entry form
+- browser geolocation capture
+- entries timeline with loading, empty, retry, and error states
+- entry detail view with confirmed deletion
+- dashboard with recent entries and a map preview
+- map page with mood filtering
+- map pins and a mood-independent heatmap layer
+- Axios access-token injection and automatic refresh/retry
 
 ### Backend
-- secure user authentication
-- protected journal APIs
-- journal CRUD operations
-- reverse geocoding for place names
-- weather retrieval by coordinates
+- registration and login
+- hashed passwords
+- 1-hour JWT access tokens
+- 7-day refresh tokens stored as hashes in MongoDB
+- HTTP-only `session_id` refresh cookie
+- protected entry routes
+- entry ownership checks
+- reverse geocoding to derive place names
+- OpenWeather temperature and condition enrichment
 - time-of-day classification
-- pagination and filters for entries
-- MongoDB persistence
+- page, limit, and mood entry filters
+- geospatial nearby-entry query
+- MongoDB 2dsphere and user-createdAt indexes
+- login rate limiting
 
 ## How Drift Works
 
-1. A user logs into the app.
-2. They write a journal entry and rate their mood.
-3. The client captures the user’s current latitude and longitude.
-4. The backend enriches the entry with:
-   - nearby place information
-   - weather details
-   - time-of-day label
-5. The data is stored in MongoDB.
-6. The frontend can later show entries on a map and in timeline-based views.
+1. A user registers or logs in.
+2. Login stores the access token in browser `localStorage` and receives a 7-day HTTP-only refresh cookie.
+3. The user opens the dashboard or entries page and writes a journal entry.
+4. The browser captures longitude and latitude.
+5. The server validates the entry and concurrently requests reverse-geocoding and weather data.
+6. The server stores the entry with place, weather, mood, time of day, and GeoJSON coordinates.
+7. The client lists entries, opens entry details, deletes owned entries, and visualizes entries on a map.
 
 ## Local Setup
 
@@ -127,17 +120,26 @@ The frontend should run on a local Vite port (usually `http://localhost:5173`), 
 
 ## Environment Variables
 
-The backend requires environment variables such as:
+The server requires:
 
 ```bash
 PORT=6969
-MONGO_URI=your_mongodb_connection_string
-JWT_SECRET_KEY=your_jwt_secret
-OPEANWEATHER_API_KEY=your_weather_api_key
+MONGO_DB_CREDENTIALS=mongodb_connection_string
+ACCESS_TOKEN_SECRET=your_access_token_secret
+JWT_SECRET_KEY=your_access_token_secret
+OPEANWEATHER_API_KEY=your_openweather_api_key
 ```
 
-## Notes
+Set `ACCESS_TOKEN_SECRET` and `JWT_SECRET_KEY` to the same value. The auth controller currently signs access tokens with `ACCESS_TOKEN_SECRET`, while the entry authorization middleware verifies them with `JWT_SECRET_KEY`.
 
-This project is currently structured as a full-stack MVP focused on the core Drift experience: journaling with location-aware context. The architecture is designed to support future analytics features, including weather-based insights, emotional trend analysis, and geographic pattern discovery.
+The client requires:
 
-The app is built as a foundation for turning personal memories into structured, meaningful data.
+```bash
+VITE_BACKEND_URL=http://localhost:6969
+```
+
+## Current Scope
+
+Implemented screens include Login, Register, Dashboard, Entries, New Entry, Entry Detail, and Map.
+
+The Correlations and Insights navbar items and fixed streak display are not yet backed by live routes or analytics. Logout has not yet been implemented in the navbar.
