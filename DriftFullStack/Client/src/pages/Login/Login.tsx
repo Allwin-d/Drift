@@ -97,12 +97,12 @@ const Login = () => {
         </div>
       </div>
 
-      <div className="flex w-full items-center justify-center bg-yellow-50 px-4 py-10 lg:w-1/2 lg:px-8">
+      <div className="flex w-full items-center justify-center bg-yellow-50 px-4 py-10 text-slate-900 lg:w-1/2 lg:px-8">
         <div className="w-full max-w-xl">
-          <h1 className="mb-3 text-3xl font-bold sm:text-4xl lg:text-5xl">
+          <h1 className="mb-3 text-3xl font-bold text-slate-950 sm:text-4xl lg:text-5xl">
             {WELCOME_BACK}
           </h1>
-          <p className="mb-8 text-lg text-gray-500 sm:text-2xl">{PICK_UP}</p>
+          <p className="mb-8 text-lg text-slate-600 sm:text-2xl">{PICK_UP}</p>
 
           <form
             className="flex flex-col space-y-6 sm:space-y-8"
@@ -112,7 +112,7 @@ const Login = () => {
               {upperCase(`${EMAIL}`)}
             </label>
             <input
-              className="border-2 border-gray-300 bg-white p-3 text-base font-medium outline-none transition focus:border-gray-500 sm:text-xl"
+              className="border-2 border-gray-300 bg-white p-3 text-base font-medium text-slate-950 placeholder:text-slate-400 outline-none transition focus:border-gray-500 sm:text-xl"
               type="email"
               name="email"
               placeholder="cristiano7@gmail.com"
@@ -125,7 +125,7 @@ const Login = () => {
               {upperCase(`${PASSWORD}`)}
             </label>
             <input
-              className="border-2 border-gray-300 bg-white p-3 text-base font-medium outline-none transition focus:border-gray-500 sm:text-xl"
+              className="border-2 border-gray-300 bg-white p-3 text-base font-medium text-slate-950 placeholder:text-slate-400 outline-none transition focus:border-gray-500 sm:text-xl"
               type="password"
               name="password"
               placeholder="**********"
@@ -143,10 +143,10 @@ const Login = () => {
             </button>
           </form>
 
-          <p className="mt-8 text-center text-base sm:text-2xl">
+          <p className="mt-8 text-center text-base text-slate-700 sm:text-2xl">
             {NEW_TO_DRIFT}
             <span
-              className="ml-2 cursor-pointer text-gray-500 underline-offset-4 hover:underline"
+              className="ml-2 cursor-pointer text-slate-600 underline-offset-4 hover:underline"
               onClick={handleNavigate}
             >
               {CREATE_AN_ACCOUNT}
