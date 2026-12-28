@@ -10,11 +10,16 @@ import "leaflet/dist/leaflet.css";
 
 const defaultCenter: [number, number] = [13.0827, 80.2707];
 
-const customIcon = new L.Icon({
-  iconUrl: "https://cdn-icons-png.flaticon.com/128/6735/6735694.png",
-  popupAnchor: [0, -38],
-  iconSize: [40, 40],
-});
+const markerColor = "#dc2626";
+
+const entryIcon = () =>
+  L.divIcon({
+    className: "drift-mood-marker",
+    html: `<div style="width:22px;height:22px;border-radius:50% 50% 50% 0;background:${markerColor};border:3px solid white;box-shadow:0 3px 9px rgba(0,0,0,.55);transform:rotate(-45deg);"><div style="width:6px;height:6px;border-radius:50%;background:white;position:absolute;left:5px;top:5px;"></div></div>`,
+    iconSize: [28, 28],
+    iconAnchor: [14, 28],
+    popupAnchor: [0, -24],
+  });
 
 type MapViewProps = {
   entries: entryDetailsType[];
@@ -33,15 +38,17 @@ const MapBounds = ({ entries }: { entries: PositionedEntry[] }) => {
   const map = useMap();
 
   useEffect(() => {
+    const frame = window.requestAnimationFrame(() => map.invalidateSize());
     const positions = entries.map(({ position }) => position);
 
     if (positions.length === 0) {
-      map.setView(defaultCenter, 6);
+      map.setView(defaultCenter, 4);
     } else if (positions.length === 1) {
-      map.setView(positions[0], 12);
+      map.setView(positions[0], 10);
     } else {
-      map.fitBounds(positions, { padding: [24, 24], maxZoom: 12 });
+      map.fitBounds(positions, { padding: [48, 48], maxZoom: 9 });
     }
+    return () => window.cancelAnimationFrame(frame);
   }, [entries, map]);
 
   return null;
@@ -184,7 +191,7 @@ const MapView = ({
       <div className={showLayerToggle ? "min-h-0 flex-1" : "h-full w-full"}>
         <MapContainer
           center={defaultCenter}
-          zoom={6}
+          zoom={4}
           dragging={interactive}
           zoomControl={interactive}
           scrollWheelZoom={interactive}
@@ -201,7 +208,7 @@ const MapView = ({
             <HeatLayerRenderer entries={positionedEntries} />
           ) : (
             positionedEntries.map(({ entry, position }) => (
-              <Marker key={entry._id} position={position} icon={customIcon}>
+              <Marker key={entry._id} position={position} icon={entryIcon()}>
                 <Popup minWidth={200} maxWidth={250}>
                   <div className="flex w-full flex-col bg-yellow-50 p-2 text-slate-800">
                     <div className="flex items-center justify-center gap-2 text-md">
@@ -253,6 +260,11 @@ const MapView = ({
           <span>fewer entries</span>
           <span className="h-2 w-36 rounded-full bg-gradient-to-r from-[#668f72] via-[#e7b648] to-[#d94835]" />
           <span>more entries</span>
+        </div>
+      )}
+      {showLayerToggle && displayMode === "pins" && (
+        <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-slate-700 bg-[#111722] px-4 py-2 text-[10px] text-slate-300" aria-label="Mood legend">
+          <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: markerColor }} />Entry</span>
         </div>
       )}
     </div>
