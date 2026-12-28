@@ -10,9 +10,9 @@ const NewEntryButton = () => {
   };
 
   return (
-    <div className="relative w-full sm:w-auto">
+    <div className="relative shrink-0">
       <button
-        className="flex w-full items-center justify-center gap-2 rounded-md bg-yellow-500 px-5 py-3 text-sm font-bold tracking-widest text-black transition-colors duration-700 hover:bg-yellow-400 sm:w-auto sm:text-xl"
+        className="flex items-center justify-center gap-2 rounded-md bg-yellow-500 px-3 py-2.5 text-xs font-bold tracking-wider text-black shadow-sm transition-colors hover:bg-yellow-400 sm:px-5 sm:py-3 sm:text-base"
         onClick={handleNavigate}
       >
         <PiFeatherLight className="text-base" />
