@@ -78,7 +78,7 @@ const login = async (req: Request, res: Response, next: NextFunction) => {
         createdAt: user.createdAt,
       },
       SECRET_KEY,
-      { expiresIn: "1hr" },
+      { expiresIn: "15m" },
     );
 
     const refreshToken = generateRefreshToken();
@@ -94,11 +94,12 @@ const login = async (req: Request, res: Response, next: NextFunction) => {
     });
 
     return res
-      .cookie("session_id", refreshToken, {
+      .cookie("refreshToken", refreshToken, {
         maxAge: 7 * 24 * 60 * 60 * 1000,
         httpOnly: true,
-        secure: false,
+        secure: process.env.NODE_ENV === "production",
         sameSite: "strict",
+        path: "/api/auth",
       })
       .status(200)
       .json({
@@ -120,7 +121,7 @@ const login = async (req: Request, res: Response, next: NextFunction) => {
 const refresh = async (req: Request, res: Response, next: NextFunction) => {
   try {
     // 1. Get refresh token from HTTP-only cookie
-    const refreshToken = req.cookies?.session_id;
+    const refreshToken = req.cookies?.refreshToken;
 
     if (!refreshToken) {
       return res.status(401).json({
@@ -172,7 +173,7 @@ const refresh = async (req: Request, res: Response, next: NextFunction) => {
         createdAt: user.createdAt,
       },
       SECRET_KEY,
-      { expiresIn: "1hr" },
+      { expiresIn: "15m" },
     );
 
     // 7. Generate a new refresh token
@@ -239,11 +240,12 @@ const refresh = async (req: Request, res: Response, next: NextFunction) => {
 
     // 11. Send new refresh token through HTTP-only cookie
     return res
-      .cookie("session_id", newRefreshToken, {
+      .cookie("refreshToken", newRefreshToken, {
         maxAge: 7 * 24 * 60 * 60 * 1000,
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
         sameSite: "strict",
+        path: "/api/auth",
       })
       .status(200)
       .json({
@@ -259,7 +261,7 @@ const refresh = async (req: Request, res: Response, next: NextFunction) => {
 const logout = async (req: Request, res: Response, next: NextFunction) => {
   try {
     // 1. Get refresh token from HTTP-only cookie
-    const refreshToken = req.cookies?.session_id;
+    const refreshToken = req.cookies?.refreshToken;
 
     if (!refreshToken) {
       return res.status(200).json({
@@ -284,10 +286,11 @@ const logout = async (req: Request, res: Response, next: NextFunction) => {
 
     // 4. Clear the refresh token cookie
     return res
-      .clearCookie("session_id", {
+      .clearCookie("refreshToken", {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
         sameSite: "strict",
+        path: "/api/auth",
       })
       .status(200)
       .json({

@@ -22,8 +22,14 @@ type RetryRequestConfig = InternalAxiosRequestConfig & {
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem("token");
+    const url = config.url ?? "";
 
-    if (token && config.url !== LOGIN_API) {
+    if (
+      token &&
+      !url.includes(LOGIN_API) &&
+      !url.includes("register") &&
+      !url.includes("refresh")
+    ) {
       config.headers.Authorization = `Bearer ${token}`;
     }
 
@@ -66,7 +72,10 @@ api.interceptors.response.use(
     if (
       error.response?.status === 401 &&
       originalRequest &&
-      !originalRequest._retry
+      !originalRequest._retry &&
+      !(originalRequest.url ?? "").includes(LOGIN_API) &&
+      !(originalRequest.url ?? "").includes("register") &&
+      !(originalRequest.url ?? "").includes("refresh")
     ) {
       originalRequest._retry = true;
 
@@ -93,6 +102,10 @@ api.interceptors.response.use(
         processQueue(refreshError, null);
 
         localStorage.removeItem("token");
+        window.dispatchEvent(new Event("drift:auth-failure"));
+        if (window.location.pathname !== "/") {
+          window.location.assign("/");
+        }
 
         return Promise.reject(refreshError);
       } finally {
@@ -104,7 +117,7 @@ api.interceptors.response.use(
       toast.error("Requested Time out");
     } else if (!error.response) {
       toast.error("Unable to connect to server");
-    } else if (error.response.status === 400 && error.response.status === 500) {
+    } else if (error.response.status >= 400 && error.response.status < 500) {
       switch (error.response.status) {
         case 401:
           toast.error("Unauthorized");

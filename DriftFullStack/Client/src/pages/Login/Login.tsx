@@ -19,9 +19,11 @@ import {
   PICK_UP,
   WELCOME_BACK,
 } from "../../constants/constantVariables";
+import { useAuth } from "../../context/AuthContext";
 
 const Login = () => {
   const navigate = useNavigate();
+  const { setAccessToken } = useAuth();
 
   const [userDetail, setUserDetail] = useState<loginUserDetailType>({
     email: "",
@@ -44,7 +46,7 @@ const Login = () => {
   const loginMutation = useMutation({
     mutationFn: loginUser,
     onSuccess: (data: loginResponseType) => {
-      localStorage.setItem("token", data.accessToken);
+      setAccessToken(data.accessToken);
       toast.success("Logged In Successfully");
       navigate("/entries");
     },
