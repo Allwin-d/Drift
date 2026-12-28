@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
 const connectToDb = async () => {
-  const mongoURL = process.env.MONGO_DB_CREDENTIALS;
+  const mongoURL = process.env.MONGODB_URI ?? process.env.MONGO_DB_CREDENTIALS;
   if (!mongoURL) {
     throw new Error("MongoDB connection URL is missing");
   }

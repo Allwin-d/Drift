@@ -18,13 +18,25 @@ validateEnv();
 
 const PORT = process.env.PORT || 6969;
 const app = express();
+app.set("trust proxy", 1);
 
 app.use(express.json()); //parse the incoming requested JSON
 app.use(cookieParser());
 
 app.use(
   cors({
-    origin: ["http://localhost:5173", "https://drift-one-self.vercel.app"],
+    origin: (origin, callback) => {
+      const allowedOrigins = [
+        "http://localhost:5173",
+        "https://drift-one-self.vercel.app",
+        process.env.CLIENT_URL,
+      ].filter((value): value is string => Boolean(value));
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error("Origin not allowed by CORS"));
+    },
     credentials: true,
   }),
 );

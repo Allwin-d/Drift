@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: drift-server
+    runtime: node
+    rootDir: DriftFullStack/Server
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: REFRESH_TOKEN_SECRET
+        generateValue: true
+      - key: OPENWEATHER_API_KEY
+        sync: false
+      - key: CLIENT_URL
+        sync: false
