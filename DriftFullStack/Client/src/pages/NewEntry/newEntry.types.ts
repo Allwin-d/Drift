@@ -3,4 +3,6 @@ export type entryDetailsType = {
   mood: number;
   lng: number;
   lat: number;
+  locationType?: string;
+  tags?: string[];
 };

@@ -11,18 +11,25 @@ import {
   YOUR_ENTRIES,
 } from "../../constants/constantVariables";
 import { fetchUserEntries } from "../../services/fetchUserEntriesService";
+import { useState } from "react";
+import api from "../../api/axios";
 
 const Entries = () => {
   const navigate = useNavigate();
   const date = new Date();
+  const [tag, setTag] = useState("");
 
   const handleNavigate = () => {
     navigate("/entries/new");
   };
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["userEntries", "list"],
-    queryFn: () => fetchUserEntries({}),
+    queryKey: ["userEntries", "list", tag],
+    queryFn: () => fetchUserEntries({ tag }),
+  });
+  const tagsQuery = useQuery({
+    queryKey:["entry-tags"],
+    queryFn: async () => (await api.get("/api/entries/tags")).data.data as string[],
   });
 
   if (isLoading) {
@@ -128,6 +135,14 @@ const Entries = () => {
             </p>
           </div>
 
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="entries-tag-filter" className="text-sm text-gray-300">Filter tag</label>
+            <input id="entries-tag-filter" list="entry-tag-options" value={tag} onChange={(event)=>setTag(event.target.value)} className="rounded-md border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white" placeholder="All tags" />
+            <datalist id="entry-tag-options">{(tagsQuery.data ?? []).map((item)=><option key={item} value={item} />)}</datalist>
+            {tag && <button type="button" onClick={()=>setTag("")} className="rounded-md border border-slate-600 px-3 py-2 text-sm">Clear</button>}
+          </div>
+          {!!tag && <div className="flex flex-wrap gap-2"><span className="rounded-full bg-yellow-200 px-3 py-1 text-sm text-slate-900">{tag}</span></div>}
+
           {data?.data.length ? (
             data.data.map((entry, id) => (
               <div
@@ -145,20 +160,17 @@ const Entries = () => {
                   <p className="break-words text-lg font-bold tracking-wider sm:text-xl text-black">
                     {entry.content}
                   </p>
+                  {!!entry.tags?.length && (
+                    <div className="flex flex-wrap gap-2">{entry.tags.map((entryTag)=><span key={entryTag} className="rounded-full bg-yellow-200 px-2 py-1 text-xs text-slate-800">{entryTag}</span>)}</div>
+                  )}
                   <p className="text-base font-bold text-black">
                     {"⭐".repeat(entry.mood)}
                   </p>
                 </div>
 
                 <div className="flex items-center justify-center gap-3 sm:flex-col">
-                  <img
-                    src={`https://openweathermap.org/img/wn/${entry.weather.icon}@2x.png`}
-                    alt={entry.weather.condition || "Weather"}
-                    className="h-14 w-14 sm:h-16 sm:w-16"
-                  />
-                  <p className="text-base font-medium sm:text-lg text-black">
-                    {Math.floor(entry.weather.tempC)}°C
-                  </p>
+                  {entry.weather?.icon ? <img src={`https://openweathermap.org/img/wn/${entry.weather.icon}@2x.png`} alt={entry.weather.condition || "Weather"} className="h-14 w-14 sm:h-16 sm:w-16" /> : null}
+                  {entry.weather?.tempC != null ? <p className="text-base font-medium sm:text-lg text-black">{Math.floor(entry.weather.tempC)}°C</p> : <p className="text-xs text-slate-500">Weather unavailable</p>}
                 </div>
               </div>
             ))

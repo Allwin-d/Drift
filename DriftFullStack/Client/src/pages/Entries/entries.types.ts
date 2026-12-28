@@ -3,7 +3,7 @@ export type entryDetailsType = {
     coordinates: number[];
     type: string;
   };
-  weather: {
+  weather?: {
     tempC: number;
     condition: string;
     icon: string;
@@ -15,7 +15,9 @@ export type entryDetailsType = {
   placeName: string;
   createdAt: string;
   __v: number;
-  timeOfDay : string
+  timeOfDay : string;
+  locationType?: "Home" | "Travel" | "Outdoors";
+  tags?: string[];
 };
 
 export type userEntriesType = {

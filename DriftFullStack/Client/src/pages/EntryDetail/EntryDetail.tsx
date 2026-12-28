@@ -16,6 +16,11 @@ const EntryDetail = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [deleteEntryVisible, setDeleteEntryVisible] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editContent, setEditContent] = useState("");
+  const [editMood, setEditMood] = useState(1);
+  const [editLocationType, setEditLocationType] = useState("");
+  const [editTags, setEditTags] = useState("");
 
   const getSingleEntry = async () => {
     const response = await api.get<singleEntryResponseType>(
@@ -29,6 +34,27 @@ const EntryDetail = () => {
     queryFn: getSingleEntry,
     enabled: !!id,
   });
+
+  const updateMutation = useMutation({
+    mutationFn: (payload: { content: string; mood: number; locationType?: string; tags: string[] }) =>
+      api.put(`${ENTRY_API}/${id}`, payload),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["userEntries"] });
+      await queryClient.invalidateQueries({ queryKey: ["singleEntry", id] });
+      toast.success("Entry updated");
+      setEditing(false);
+    },
+    onError: () => toast.error("Failed to update entry"),
+  });
+
+  const startEditing = () => {
+    if (!data) return;
+    setEditContent(data.data.content);
+    setEditMood(data.data.mood);
+    setEditLocationType(data.data.locationType ?? "");
+    setEditTags((data.data.tags ?? []).join(", "));
+    setEditing(true);
+  };
 
   const handleNavigate = () => {
     navigate("/entries");
@@ -95,6 +121,13 @@ const EntryDetail = () => {
           <RiDeleteBin6Line />
           Delete Entry
         </button>
+        <button
+          type="button"
+          className="rounded-md bg-yellow-500 px-4 py-2 text-sm font-bold text-black"
+          onClick={startEditing}
+        >
+          Edit Entry
+        </button>
       </div>
 
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-4 py-8 sm:px-6 lg:px-8">
@@ -115,22 +148,46 @@ const EntryDetail = () => {
           </div>
 
           <div className="flex flex-col items-center">
-            <img
-              className="h-16 w-16 sm:h-20 sm:w-20"
-              src={`https://openweathermap.org/img/wn/${data.data.weather.icon}@2x.png`}
-              alt={data.data.weather.condition || "Weather"}
-            />
+            {data.data.weather?.icon ? (
+              <img
+                className="h-16 w-16 sm:h-20 sm:w-20"
+                src={`https://openweathermap.org/img/wn/${data.data.weather.icon}@2x.png`}
+                alt={data.data.weather.condition || "Weather"}
+              />
+            ) : null}
             <p className="text-center text-lg text-orange-50 sm:text-2xl">
-              {data.data.weather.condition}
+              {data.data.weather?.condition || "Weather unavailable"}
             </p>
           </div>
         </div>
 
-        <div className="rounded-lg bg-yellow-50 p-6 sm:p-10">
-          <p className="break-words text-xl font-bold tracking-widest text-black sm:text-2xl">
-            {data.data.content}
-          </p>
-        </div>
+        {editing ? (
+          <div className="space-y-4 rounded-lg bg-yellow-50 p-6 text-slate-900 sm:p-10">
+            <label className="block text-sm font-bold">Content
+              <textarea value={editContent} onChange={(event)=>setEditContent(event.target.value)} className="mt-2 min-h-32 w-full rounded border p-3" />
+            </label>
+            <label className="block text-sm font-bold">Mood ({editMood})
+              <input type="range" min={1} max={5} value={editMood} onChange={(event)=>setEditMood(Number(event.target.value))} className="block w-full accent-yellow-600" />
+            </label>
+            <label className="block text-sm font-bold">Location type
+              <select value={editLocationType} onChange={(event)=>setEditLocationType(event.target.value)} className="mt-2 block w-full rounded border p-3">
+                <option value="">Untagged</option><option value="Home">Home</option><option value="Travel">Travel</option><option value="Outdoors">Outdoors</option>
+              </select>
+            </label>
+            <label className="block text-sm font-bold">Tags
+              <input value={editTags} onChange={(event)=>setEditTags(event.target.value)} className="mt-2 block w-full rounded border p-3" placeholder="comma, separated" />
+            </label>
+            <div className="flex gap-3">
+              <button type="button" disabled={updateMutation.isPending || editContent.trim().length < 1} onClick={()=>updateMutation.mutate({ content:editContent.trim(), mood:editMood, ...(editLocationType ? { locationType:editLocationType } : {}), tags:editTags.split(",").map((tag)=>tag.trim().toLowerCase()).filter(Boolean) })} className="rounded bg-yellow-500 px-4 py-2 font-bold">{updateMutation.isPending ? "Saving…" : "Save"}</button>
+              <button type="button" onClick={()=>setEditing(false)} className="rounded border px-4 py-2">Cancel</button>
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-lg bg-yellow-50 p-6 sm:p-10">
+            <p className="break-words text-xl font-bold tracking-widest text-black sm:text-2xl">{data.data.content}</p>
+            {!!data.data.tags?.length && <div className="mt-4 flex flex-wrap gap-2">{data.data.tags.map((tag:string)=><span key={tag} className="rounded-full bg-yellow-200 px-3 py-1 text-sm text-slate-800">{tag}</span>)}</div>}
+          </div>
+        )}
 
         <div className="p-2 sm:p-4">
           <p className="text-center text-lg text-green-600 sm:text-2xl">

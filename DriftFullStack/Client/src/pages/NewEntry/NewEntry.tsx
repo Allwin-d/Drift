@@ -30,6 +30,10 @@ const NewEntry = () => {
 
   const [locationLoading, setLocationLoading] = useState(false);
   const [isLocationCaptured, setIsLocationCaptured] = useState(false);
+  const [locationType, setLocationType] = useState("");
+  const [tagInput, setTagInput] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
+  const [locationError, setLocationError] = useState("");
 
   const handleChange = (
     e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
@@ -58,9 +62,9 @@ const NewEntry = () => {
         setIsLocationCaptured(true);
       },
       (error) => {
-        console.error("Failed to get the current location : ", error);
         setLocationLoading(false);
         setIsLocationCaptured(false);
+        setLocationError(error.code === 1 ? "Location permission denied. Enable GPS access and try again." : "Could not capture your location.");
         toast.error("Failed to get your location");
       },
     );
@@ -85,7 +89,19 @@ const NewEntry = () => {
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    entryMutation.mutate(entryDetails);
+    if (entryDetails.content.trim().length < 1) {
+      toast.error("Write something before saving");
+      return;
+    }
+    if (entryDetails.mood < 1 || entryDetails.mood > 5) {
+      toast.error("Choose a mood from 1 to 5");
+      return;
+    }
+    if (!isLocationCaptured) {
+      toast.error("Capture your location before saving");
+      return;
+    }
+    entryMutation.mutate({ ...entryDetails, locationType, tags });
   };
 
   return (
@@ -113,6 +129,9 @@ const NewEntry = () => {
               placeholder="what's on your mind, right now, right here ?"
               onChange={handleChange}
             />
+            {entryDetails.content.length > 0 && entryDetails.content.trim().length < 1 && (
+              <p className="text-sm text-red-600">Content cannot be only spaces.</p>
+            )}
 
             <hr />
 
@@ -158,11 +177,32 @@ const NewEntry = () => {
                 </div>
               )}
             </button>
+            {locationError && <p className="text-sm text-red-600" role="alert">{locationError}</p>}
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="text-sm font-bold text-slate-700">
+                Location type
+                <select value={locationType} onChange={(event) => setLocationType(event.target.value)} className="mt-2 w-full rounded-md border border-gray-300 bg-white p-3">
+                  <option value="">Untagged</option>
+                  <option value="Home">Home</option>
+                  <option value="Travel">Travel</option>
+                  <option value="Outdoors">Outdoors</option>
+                </select>
+              </label>
+              <div>
+                <label htmlFor="entry-tags" className="text-sm font-bold text-slate-700">Tags</label>
+                <div className="mt-2 flex gap-2">
+                  <input id="entry-tags" value={tagInput} onChange={(event)=>setTagInput(event.target.value)} className="min-w-0 flex-1 rounded-md border border-gray-300 p-3" placeholder="beach" />
+                  <button type="button" onClick={() => { const tag=tagInput.trim().toLowerCase(); if(tag && !tags.includes(tag)) setTags([...tags,tag]); setTagInput(""); }} className="rounded-md bg-slate-800 px-3 text-white">Add</button>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2">{tags.map((tag)=><button type="button" key={tag} onClick={()=>setTags(tags.filter((item)=>item!==tag))} className="rounded-full bg-yellow-200 px-3 py-1 text-xs">{tag} ×</button>)}</div>
+              </div>
+            </div>
 
             <button
               type="submit"
               className="rounded-md bg-black p-4 text-sm font-bold tracking-wider text-yellow-50 transition hover:bg-slate-800 sm:text-xl"
-              disabled={entryMutation.isPending}
+              disabled={entryMutation.isPending || !isLocationCaptured || entryDetails.content.trim().length < 1 || entryDetails.mood < 1}
             >
               <span className="flex items-center justify-center gap-2">
                 <FaArrowRight className="text-sm sm:text-base" />

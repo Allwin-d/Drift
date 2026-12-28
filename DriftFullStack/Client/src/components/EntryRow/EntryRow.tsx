@@ -33,14 +33,14 @@ const EntryRow = ({ entry, id }: entryRowProps) => {
       </div>
 
       <div className="flex items-center justify-center gap-3 sm:flex-col">
-        <img
-          src={`https://openweathermap.org/img/wn/${entry.weather.icon}@2x.png`}
-          alt={entry.weather.condition || "Weather"}
-          className="h-14 w-14 sm:h-16 sm:w-16"
-        />
-        <p className="text-base font-medium sm:text-lg text-black">
-          {Math.floor(entry.weather.tempC)}°C
-        </p>
+        {entry.weather?.icon ? (
+          <img src={`https://openweathermap.org/img/wn/${entry.weather.icon}@2x.png`} alt={entry.weather.condition || "Weather"} className="h-14 w-14 sm:h-16 sm:w-16" />
+        ) : null}
+        {entry.weather?.tempC != null ? (
+          <p className="text-base font-medium sm:text-lg text-black">{Math.floor(entry.weather.tempC)}°C</p>
+        ) : (
+          <p className="text-xs text-slate-500">Weather unavailable</p>
+        )}
       </div>
     </div>
   );
