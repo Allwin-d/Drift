@@ -1,237 +1,165 @@
 # Drift Server
 
-The Drift server is an Express 5 and TypeScript REST API backed by MongoDB/Mongoose. It handles authentication, protected journal entry CRUD, geospatial queries, reverse geocoding, weather enrichment, and refresh-token sessions.
+Express 5 + TypeScript REST API for Drift, backed by MongoDB/Mongoose.
 
-## Overview
+## Tech
 
-Drift is designed around a core idea: every journal entry should be more than plain text. The backend captures and stores context such as:
+- Node.js
+- Express 5
+- TypeScript
+- MongoDB/Mongoose
+- JWT
+- bcrypt
+- Zod
+- cookie-parser/CORS
+- express-rate-limit
+- OpenStreetMap/Nominatim
+- OpenWeather
+- Jest/ts-jest
 
-- user identity
-- journal content
-- mood score
-- geolocation coordinates
-- readable place name
-- weather details
-- time-of-day classification
-- creation time
+## Existing API Source
 
-This makes later features like entry analysis, map views, and personal insights possible.
+### Auth
 
-## Main Backend Features
+Base `/api/auth`
 
-### 1. User Authentication
+- `POST /register`
+- `POST /login`
+- `POST /refresh`
+- `POST /logout`
 
-- user registration with bcrypt password hashing
-- login by email and password
-- 1-hour JWT access tokens
-- 7-day refresh tokens
-- refresh-token values stored as hashes in MongoDB
-- HTTP-only `session_id` refresh cookie
-- refresh-token expiry and revocation checks
-- login rate limiting: 5 attempts per 15 minutes
-- Bearer access-token middleware for protected routes
+The source contains access-token signing, HTTP-only refresh-cookie handling, refresh-token records, expiry/revocation checks, and refresh rotation code.
 
-### 2. Journal Entry Management
+### Entries
 
-- create entries for the authenticated user
-- fetch entries with descending creation date
-- optional `page`, `limit`, and `mood` query parameters
-- fetch an owned single entry
-- delete an owned entry
-- find nearby owned entries with MongoDB geospatial aggregation
+Base `/api/entries`
 
-### 3. Geolocation + Reverse Geocoding
+- `GET /`
+- `POST /`
+- `GET /streak`
+- `GET /on-this-day`
+- `GET /tags`
+- `GET /nearby`
+- `GET /:id`
+- `PUT /:id`
+- `DELETE /:id`
 
-- Accepts latitude and longitude from the client
-- Uses Nominatim/OpenStreetMap reverse geocoding to determine place information
-- Builds a readable `placeName` such as `City, State`
+Entry list/nearby routes contain mood/date/tag filter handling in source.
 
-### 4. Weather Integration
+### Users
 
-- Calls the OpenWeather API based on user location
-- Stores weather information like:
-  - temperature
-  - weather condition
-  - weather icon
-- Helps connect mood and journaling to real-world environmental context
+Base `/api/users`
 
-### 5. Time-of-Day Classification
+- `GET /me`
+- `PATCH /me`
 
-- Determines the session of the day based on the current hour
-- Stores a `timeOfDay` value in the entry
-- Supports later pattern analysis (for example: morning reflections vs evening journaling)
+### Correlations
 
-### 6. Data Validation and Security
+Base `/api/correlations`
 
-- Input validation using Zod schemas
-- Protected API routes with JWT verification
-- Rate limiting on login requests
-- CORS enabled for the frontend origin
-- Ownership checks before deleting or accessing another user’s entry
-- hashed refresh tokens and TTL cleanup
-- Mongoose 2dsphere entry-location index
-- Mongoose descending user/createdAt index
+- `/summary`
+- `/weather`
+- `/time-of-day`
+- `/day-of-week`
+- `/location-type`
 
-## API Structure
+### Feed
 
-### Auth Routes
+- `GET /api/feed`
 
-Base path: `/api/auth`
+The source contains cursor-pagination and activity/milestone item code.
 
-- `POST /api/auth/register` — register a new user
-- `POST /api/auth/login` — login and receive JWT token
-- `POST /api/auth/refresh` — issue a new access token using the HTTP-only refresh cookie
+### AI
 
-### Entry Routes
+Existing routes/modules are under `/api/ai`. AI work is outside the scope for this README cleanup and should not be described as newly completed unless separately verified.
 
-Base path: `/api/entries`
+## Structure
 
-- `GET /api/entries?page=1&limit=10&mood=5` - fetch entries
-- `POST /api/entries` - create an entry
-- `GET /api/entries/nearby?lat=<lat>&lng=<lng>&radius=<meters>` - fetch nearby entries
-- `GET /api/entries/:id` - fetch an owned entry
-- `DELETE /api/entries/:id` - delete an owned entry
-
-All entry routes require `Authorization: Bearer <access-token>`.
-
-Nearby entries are limited to 10 results and default to a 5,000-meter radius.
-
-## Server Architecture
-
-```bash
+```text
 Server/
-├─ README.md
-├─ package.json
-├─ tsconfig.json
-├─ src/
-│  ├─ Config/
-│  ├─ Controllers/
-│  │  ├─ authControllers/
-│  │  └─ entryControllers/
-│  ├─ Db/
-│  ├─ Middleware/
-│  │  ├─ auth.middleware.ts
-│  │  ├─ errorHandler.middleware.ts
-│  │  └─ rateLimiter.middleware.ts
-│  ├─ Models/
-│  │  ├─ UserModel/
-│  │  └─ EntrySchema/
-│  ├─ Routes/
-│  │  ├─ authRoutes/
-│  │  └─ entryRoutes/
-│  ├─ Services/
-│  │  ├─ geoCoding/
-│  │  └─ weather/
-│  ├─ Types/
-│  ├─ Utils/
-│  ├─ Validations/
-│  ├─ server.ts
-│  └─ ...
+├── README.md
+├── package.json
+├── tsconfig.json
+├── scripts/
+│   └── seedDemo.ts
+├── test/
+└── src/
+    ├── Config/
+    ├── Controllers/
+    ├── Db/
+    ├── Middleware/
+    ├── Models/
+    ├── Routes/
+    ├── Scheduler/
+    ├── Services/
+    ├── Types/
+    ├── Utils/
+    └── Validations/
 ```
 
-## Database Design
+Compiler output is configured for `dist/`.
 
-### User Model
+## Resilience Source
 
-Stores:
+- Entry creation source uses an EntryService and `Promise.allSettled`.
+- Weather/geocoding services contain timeout/retry handling.
+- Geocoding source contains rounded-coordinate LRU caching and token-bucket throttling.
+- Login/API middleware/rate-limit source exists.
 
-- `name`
-- `email`
-- `passwordHash`
-- `createdAt`
+These describe source present in the project, not runtime validation against an external database/API.
 
-### Entry Model
-
-Stores:
-
-- `userId`
-- `content`
-- `mood`
-- `location`
-- `placeName`
-- `weather`
-- `timeOfDay`
-- `createdAt`
-
-The entry is linked to a specific user so each user can only access their own journal records.
-
-## External Services Used
-
-### OpenStreetMap / Nominatim
-
-Used for reverse geocoding:
-
-- converts latitude/longitude into readable regional information
-- helps identify locality and state
-
-### OpenWeather API
-
-Used for live weather data:
-
-- temperature in Celsius
-- condition name
-- icon code
-
-## Security and Reliability
-
-The backend includes the following protections and quality checks:
-
-- hashed passwords using bcrypt
-- JWT-based authorization
-- request validation with Zod
-- token verification middleware
-- rate limiting on login route
-- ownership checks for sensitive actions
-- structured error responses
-
-## Environment Variables
-
-The server depends on environment variables such as:
+## Environment
 
 ```bash
 PORT=6969
-MONGO_DB_CREDENTIALS=mongodb_connection_string
-ACCESS_TOKEN_SECRET=your_access_token_secret
-JWT_SECRET_KEY=your_access_token_secret
-OPEANWEATHER_API_KEY=your_openweather_api_key
+MONGODB_URI=mongodb_connection_string
+# Legacy/current project alternative:
+# MONGO_DB_CREDENTIALS=mongodb_connection_string
+JWT_SECRET=your_access_token_secret
+# Existing utilities may also recognize legacy alternatives.
+REFRESH_TOKEN_SECRET=your_refresh_token_secret
+OPENWEATHER_API_KEY=your_openweather_api_key
+CLIENT_URL=http://localhost:5173
+NODE_ENV=development
+ANTHROPIC_API_KEY=optional_existing_integration_key
+ANTHROPIC_MODEL=claude-sonnet-4-20250514
 ```
 
-Set `ACCESS_TOKEN_SECRET` in the deployment environment (Render: **Service → Environment**) to a long, random secret. For backward compatibility, the server also accepts `JWT_SECRET_KEY` if `ACCESS_TOKEN_SECRET` is not set. If both are set, `ACCESS_TOKEN_SECRET` takes precedence for signing and verification. Restart/redeploy the service after changing environment variables.
+Use `OPENWEATHER_API_KEY`, not the legacy misspelling `OPEANWEATHER_API_KEY`.
+
+Startup validation is in source and requires MongoDB configuration, access-JWT configuration, `REFRESH_TOKEN_SECRET`, `OPENWEATHER_API_KEY`, and `CLIENT_URL`.
 
 ## Local Development
-
-From the `Server` folder:
 
 ```bash
 npm install
 npm run dev
 ```
 
-The server starts on:
+Default: `http://localhost:6969`.
 
-```bash
-http://localhost:6969
-```
-
-## Production Build
+## Build, Test, and Seed
 
 ```bash
 npm run build
+npm test
+npm run seed:demo
 npm start
 ```
 
-`npm start` executes `node dist/server.js` after the TypeScript build.
+Current local verification:
+- `npm run build`: passing.
+- focused Jest unit suites: passing.
+- Database-backed integration/supertest suites and live API behavior are not claimed as complete.
 
-## Notes
+## Runtime/Database Verification Still Required
 
-The backend is focused on the implemented MVP: authentication, refresh sessions, secure journal entry storage, weather/geolocation enrichment, entry filtering, and protected access to each user’s data.
+The project should not claim live MongoDB/API behavior, external-provider behavior, index coverage, or deployment readiness unless those checks are actually run.
 
-Status code Meaning When to use
-400 Bad Request -> Invalid request -> Missing or invalid input
-401 Unauthorized -> Authentication required / invalid Invalid or missing token
-403 Forbidden Access -> denied -> User doesn't have permission
-404 Not Found -> Resource not found -> User ID doesn't exist
-405 Method Not Allowed -> HTTP method not supported -> GET not allowed on an endpoint
-409 Conflict -> Resource conflict -> Email already exists
-422 Unprocessable Content -> Validation failed -> Invalid field values
-429 Too Many Requests -> Too many requests -> Rate limit exceeded
+## Security
+
+- Rotate real credentials if exposed.
+- Keep `.env` out of source control.
+- Use HTTPS and production Secure cookie settings.
+- Revoke/rotate refresh sessions after password or refresh-secret changes.
+- Use least-privilege MongoDB credentials and restricted CORS for production.

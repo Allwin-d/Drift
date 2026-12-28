@@ -1,145 +1,113 @@
 # Drift
 
-Drift is a full-stack, location-aware personal journal. It connects journal text and mood scores (1-5) with GPS coordinates, reverse-geocoded place names, live weather, and the time of day.
+Drift is a full-stack, location-aware personal journal built with React, TypeScript, Express, MongoDB, and Mongoose.
 
-The application currently includes account authentication, journal entry CRUD, a dashboard, a paginated/filterable entries API, a map with mood filtering and heatmap support, and automatic 401 access-token refresh.
+## Repository Layout
 
-## Project Structure
-
-```bash
+```text
 Drift/
-├─ README.md
-├─ DriftFullStack/
-│  ├─ Client/
-│  │  ├─ README.md
-│  │  ├─ package.json
-│  │  ├─ src/
-│  │  ├─ public/
-│  │  └─ ...
-│  └─ Server/
-│     ├─ README.md
-│     ├─ package.json
-│     ├─ src/
-│     └─ ...
+├── README.md
+└── DriftFullStack/
+    ├── Client/
+    │   ├── README.md
+    │   ├── package.json
+    │   └── src/
+    └── Server/
+        ├── README.md
+        ├── package.json
+        └── src/
 ```
 
-## Tech Stack
+## Stack
 
 ### Client
 - React 19
 - TypeScript
 - Vite
 - Tailwind CSS
-- Axios
+- React Router
 - TanStack React Query
-- React Router 7
-- React Leaflet + Leaflet
-- Leaflet Heat
+- Axios
+- React Leaflet, Leaflet Heat
+- Recharts
 - React Hot Toast
-- React Icons
+- Vitest and React Testing Library
 
 ### Server
 - Node.js
 - Express 5
 - TypeScript
-- MongoDB
-- Mongoose
-- JWT access tokens
-- HTTP-only refresh-token cookies
-- bcrypt password hashing
-- Zod request validation
-- Multer and Cloudinary dependencies
-- OpenStreetMap / Nominatim
-- OpenWeather API
+- MongoDB/Mongoose
+- JWT
+- bcrypt
+- Zod
+- Jest/ts-jest
+- OpenStreetMap/Nominatim
+- OpenWeather
 
-## Features
+## Existing Project Areas
 
-### Frontend
-- responsive login and registration screens
-- 1-5 mood and journal text entry form
-- browser geolocation capture
-- entries timeline with loading, empty, retry, and error states
-- entry detail view with confirmed deletion
-- dashboard with recent entries and a map preview
-- map page with mood filtering
-- map pins and a mood-independent heatmap layer
-- Axios access-token injection and automatic refresh/retry
+The following areas have corresponding source code in the current project:
 
-### Backend
-- registration and login
-- hashed passwords
-- 1-hour JWT access tokens
-- 7-day refresh tokens stored as hashes in MongoDB
-- HTTP-only `session_id` refresh cookie
-- protected entry routes
-- entry ownership checks
-- reverse geocoding to derive place names
-- OpenWeather temperature and condition enrichment
-- time-of-day classification
-- page, limit, and mood entry filters
-- geospatial nearby-entry query
-- MongoDB 2dsphere and user-createdAt indexes
-- login rate limiting
+- login and registration
+- protected routes and Axios refresh handling
+- journal entry create, list, detail, update, and delete routes
+- GPS capture and entry mood/location/tag fields
+- reverse geocoding and weather enrichment
+- map pins, legend, heatmap mode, and map filters
+- Dashboard map preview and recent entries
+- streak endpoint and Dashboard/Navbar integration
+- On This Day endpoint and Dashboard cards
+- entry tag display/filtering and tag autocomplete
+- activity feed and cursor-pagination code
+- correlations page and backend summary routes
+- profile update page/routes
+- existing Anthropic/AI source modules (not covered by the current AI implementation scope)
 
-## How Drift Works
+## Local Commands
 
-1. A user registers or logs in.
-2. Login stores the access token in browser `localStorage` and receives a 7-day HTTP-only refresh cookie.
-3. The user opens the dashboard or entries page and writes a journal entry.
-4. The browser captures longitude and latitude.
-5. The server validates the entry and concurrently requests reverse-geocoding and weather data.
-6. The server stores the entry with place, weather, mood, time of day, and GeoJSON coordinates.
-7. The client lists entries, opens entry details, deletes owned entries, and visualizes entries on a map.
-
-## Local Setup
-
-### 1. Clone the repository
-
-```bash
-git clone <repository-url>
-cd Drift
-```
-
-### 2. Start the backend
+Server:
 
 ```bash
 cd DriftFullStack/Server
 npm install
 npm run dev
+npm run build
+npm test
+npm run seed:demo
 ```
 
-### 3. Start the frontend
+Client:
 
 ```bash
-cd ../Client
+cd DriftFullStack/Client
 npm install
 npm run dev
+npm run build
+npm run test
 ```
 
-The frontend should run on a local Vite port (usually `http://localhost:5173`), and the backend should run on `http://localhost:6969`.
+## Environment
 
-## Environment Variables
+The server's current environment validation requires MongoDB configuration, an access-JWT secret, `REFRESH_TOKEN_SECRET`, `OPENWEATHER_API_KEY`, and `CLIENT_URL`. See [Server README](DriftFullStack/Server/README.md) for variable names.
 
-The server requires:
-
-```bash
-PORT=6969
-MONGO_DB_CREDENTIALS=mongodb_connection_string
-ACCESS_TOKEN_SECRET=your_access_token_secret
-JWT_SECRET_KEY=your_access_token_secret
-OPEANWEATHER_API_KEY=your_openweather_api_key
-```
-
-Set `ACCESS_TOKEN_SECRET` and `JWT_SECRET_KEY` to the same value. The auth controller currently signs access tokens with `ACCESS_TOKEN_SECRET`, while the entry authorization middleware verifies them with `JWT_SECRET_KEY`.
-
-The client requires:
+Client:
 
 ```bash
 VITE_BACKEND_URL=http://localhost:6969
 ```
 
-## Current Scope
+## Local Verification Status
 
-Implemented screens include Login, Register, Dashboard, Entries, New Entry, Entry Detail, and Map.
+- Backend TypeScript build: passing in the local project.
+- Frontend TypeScript/Vite build: passing in the local project.
+- Focused backend Jest unit suites: passing.
+- Focused frontend Vitest smoke suite: passing.
 
-The Correlations and Insights navbar items and fixed streak display are not yet backed by live routes or analytics. Logout has not yet been implemented in the navbar.
+Database-backed API flows, comprehensive integration suites, browser accessibility checks, Lighthouse, screenshots, and live deployment require runtime environments/accounts or a running database and are not claimed as completed above.
+
+## Security
+
+If real credentials were placed in `.env`, logs, screenshots, or chat, rotate them. Keep `.env` out of source control and use separate least-privilege production secrets.
+
+See [Client README](DriftFullStack/Client/README.md) and [Server README](DriftFullStack/Server/README.md) for current project details.

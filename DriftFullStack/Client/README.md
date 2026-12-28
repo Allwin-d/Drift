@@ -1,174 +1,111 @@
 # Drift Client
 
-The Drift client is a React 19 and TypeScript single-page application for writing location-aware journal entries and visualizing them on maps.
+React 19 and TypeScript frontend for the Drift journal application.
 
-## Overview
-
-Drift turns journaling into a spatial and emotional timeline. Every entry can be tied to a location, and the app is structured around the idea of turning personal reflections into something viewable, searchable, and analyzable over time.
-
-Core capabilities:
-- account registration and login
-- JWT access-token storage and refresh
-- geolocation-aware journal entry creation
-- entry timeline, details, and deletion
-- dashboard with recent entries and map preview
-- mood-filtered maps with pin and heatmap modes
-
-## Key Features Added
-
-### 1. Authentication UI
-- Login page with controlled form inputs
-- Register page for creating a new user account
-- Toast-based feedback for success and failure states
-- JWT-aware API handling through a reusable Axios instance
-
-### 2. Entry Creation and Geolocation
-- New entry form for writing journal content
-- Mood rating (1–5 scale)
-- Browser geolocation capture via `navigator.geolocation`
-- Automatic collection of latitude and longitude
-- API submission through the `/entries` endpoint
-- Redirect after successful entry save
-
-### 3. Entry Listing and Detail Experience
-- Entries page that fetches and displays saved journal records
-- Loading, empty, and error states
-- Structured card layout showing:
-  - content
-  - mood
-  - weather
-  - temperature
-  - time of day
-  - location context
-- Route navigation to the full entry detail screen
-
-### 4. Map Visualization
-- Dedicated map page under `src/pages/Map/Map.tsx`
-- Uses `react-leaflet` and Leaflet to render a map
-- Displays a custom marker icon for the current location
-- Provides a popup on marker click
-- Uses OpenStreetMap tiles for map background data
-- Designed to support visualization of journal entries across locations
-
-### 5. Dashboard
-- Greeting based on the current time of day
-- Current date and weekday
-- Recent five-entry list
-- Map preview containing up to 100 entries
-- New-entry shortcut
-- Streak UI is currently display-only
-
-### 6. Map Experience
-- Mood filter buttons for moods 1-5 plus All
-- React Leaflet OpenStreetMap tiles
-- Automatic map bounds for matching entries
-- Custom entry markers with detailed popups
-- Pin and heatmap display modes
-- Empty-filter state with reset action
-- Entry links that open the detail route
-
-### 7. Routing and Navigation
-- `/` - Login
-- `/register` - Register
-- `/dashboard` - Dashboard
-- `/entries` - Journal entries list
-- `/entries/new` - Create an entry
-- `/entryDetail/:id` - Entry detail and deletion
-- `/map` - Mood-filtered map
-- Dashboard, Entries, and Map are wrapped by the shared navbar layout
-
-### 8. Shared Frontend Structure
-- Reusable constants and labels are centralized in `src/constants/constantVariables.ts`
-- Utility helpers are placed in `src/utils`
-- API communication is managed in `src/api`
-- UI components include `Navbar` and other reusable frontend blocks
-
-## Tech Stack
+## Tech
 
 - React 19
 - TypeScript
-- Vite 8
+- Vite
 - Tailwind CSS
-- React Router DOM 7
+- React Router
+- TanStack React Query
 - Axios
-- TanStack Query
-- Leaflet + React Leaflet
-- Leaflet Heat
+- React Leaflet / Leaflet / Leaflet Heat
+- Recharts
 - React Hot Toast
-- React Icons
+- Vitest / React Testing Library
 
-## Client Folder Structure
+## Routes with Source
 
-```bash
-Client/
-├─ README.md
-├─ package.json
-├─ vite.config.ts
-├─ tailwind.config.js
-├─ postcss.config.js
-├─ index.html
-├─ public/
-├─ src/
-│  ├─ api/
-│  ├─ assets/
-│  ├─ components/
-│  ├─ constants/
-│  ├─ pages/
-│  │  ├─ Login/
-│  │  ├─ Register/
-│  │  ├─ Entries/
-│  │  ├─ NewEntry/
-│  │  ├─ EntryDetail/
-│  │  ├─ Map/
-│  │  └─ Dashboard/
-│  ├─ url/
-│  ├─ utils/
-│  ├─ App.tsx
-│  ├─ main.tsx
-│  └─ index.css
-└─ node_modules/
+Public:
+- `/` — Login
+- `/register` — Register
+
+Protected:
+- `/dashboard`
+- `/entries`
+- `/entries/new`
+- `/entryDetail/:id`
+- `/map`
+- `/correlations`
+- `/profile`
+- `/insights`
+
+## Current Source Areas
+
+- Login, registration, logout navigation, and protected-route wrapper
+- Axios access-token attachment and 401 refresh/retry flow
+- Entry creation with GPS, mood, location type, and tags
+- Entry detail update/edit and delete flows
+- Entries list, tag chips, and tag filter
+- Dashboard, streak query, On This Day cards, activity feed, recent entries, and map preview
+- Map mood/date/tag filters, mood-colored pins, legend, heatmap, reset, and empty states
+- Correlations/Recharts page
+- Profile update form
+- Insights page backed by existing insight API source
+- Lazy loading for Map, Correlations, and Insights
+
+These entries describe source that exists in the project. They are not a claim that every database/API/browser edge case has been runtime-tested.
+
+## Structure
+
+```text
+src/
+├── api/
+├── assets/
+├── components/
+├── constants/
+├── context/
+├── layouts/
+├── lib/
+├── pages/
+├── services/
+├── test/
+├── url/
+└── utils/
 ```
-
-## Main Frontend Flow
-
-1. User signs in or registers.
-2. User writes a journal entry and captures location + mood.
-3. Entry is submitted to the backend via the API layer.
-4. The entry appears in the entries list.
-5. The entry appears in the dashboard and entries list and can be opened as a detail or shown on the map.
 
 ## Local Development
 
-Create `.env` in the `Client` folder:
+Create `.env`:
 
 ```bash
 VITE_BACKEND_URL=http://localhost:6969
 ```
 
-From the `Client` folder:
+Install and run:
 
 ```bash
 npm install
 npm run dev
 ```
 
-Then open the local Vite URL shown in the terminal (usually `http://localhost:5173`).
-
-## Production Build
+## Build and Test
 
 ```bash
 npm run build
+npm run test
+npm run lint
 npm run preview
 ```
 
-The build runs `tsc -b && vite build`.
+Current verification:
+- `npm run build` passes.
+- `npm run test` passes the focused smoke suite.
+- The full frontend test matrix described by the project plan is not represented as complete here.
 
-## API Behavior
+## API Client
 
 The shared Axios instance:
-- uses `VITE_BACKEND_URL` as the API base
-- sends the stored access token as `Authorization: Bearer <token>`
-- includes credentials for the refresh-cookie flow
-- retries a 401 request after refreshing `/api/auth/refresh`
-- removes the local access token if refresh fails
-- provides connection, timeout, 4xx, and 5xx toast feedback
+- attaches the access token
+- includes credentials
+- contains 401 refresh/retry handling
+- provides centralized timeout/network/HTTP toast handling
+- emits an auth-failure event used by the Auth Context
+
+Login/register/refresh requests are intended to bypass normal refresh-trigger behavior.
+
+## Runtime Verification Still Required
+
+The project does not claim completed browser/device, database-backed API, Lighthouse, or accessibility verification unless those checks are actually run.
