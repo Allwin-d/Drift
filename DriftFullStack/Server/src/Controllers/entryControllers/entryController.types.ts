@@ -9,6 +9,8 @@ export type userType = {
 export type filterObjType = {
   userId: Types.ObjectId;
   mood?: number;
+  createdAt?: { $gte?: Date; $lte?: Date };
+  tags?: string;
 };
 
 export type weatherResponseType = {

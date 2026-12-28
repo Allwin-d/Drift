@@ -40,6 +40,14 @@ export const entrySchema = new mongoose.Schema({
     type: String,
     enum: Object.values(sessionOfDayEnum),
   },
+  locationType: {
+    type: String,
+    enum: ["Home", "Travel", "Outdoors"],
+  },
+  tags: {
+    type: [String],
+    default: [],
+  },
   createdAt: {
     type: Date,
     default: Date.now,
@@ -52,6 +60,8 @@ entrySchema.index({
   userId: 1,
   createdAt: -1,
 });
+
+entrySchema.index({ userId: 1, tags: 1 });
 
 const Entry = mongoose.model("Entry", entrySchema);
 export default Entry;

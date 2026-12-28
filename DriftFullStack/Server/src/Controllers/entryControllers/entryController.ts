@@ -3,10 +3,103 @@ import Entry from "../../Models/EntrySchema/Entry.js";
 import type { filterObjType, userType } from "./entryController.types.js";
 import geoCoding from "../../Services/geoCoding/geoCoding.service.js";
 import getWeather from "../../Services/weather/weather.service.js";
-import { sessionRange } from "../../Utils/sessionRange.utils.js";
+import { istHour, sessionRange } from "../../Utils/sessionRange.utils.js";
 import type { sessionOfDayEnum } from "../../Models/EntrySchema/entrySchema.types.js";
-import { createEntryValidation } from "../../Validations/entryValidation.js";
+import { createEntryValidation, updateEntryValidation } from "../../Validations/entryValidation.js";
 import { Types } from "mongoose";
+import { createEntryRecord } from "../../Services/entry/entryService.js";
+
+const istDateKey = (date: Date) => {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const value = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${value("year")}-${value("month")}-${value("day")}`;
+};
+
+const dayNumber = (key: string) => {
+  const [year, month, day] = key.split("-").map(Number);
+  return Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1) / 86400000;
+};
+
+export const getStreak = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const user = req.user as userType;
+    const entries = await Entry.find({ userId: user._id })
+      .select("createdAt")
+      .sort({ createdAt: -1 })
+      .lean();
+    const keys = [...new Set(entries.map((entry) => istDateKey(entry.createdAt)))];
+    const today = istDateKey(new Date());
+    const yesterday = istDateKey(new Date(Date.now() - 86400000));
+
+    let current = 0;
+    if (keys[0] === today || keys[0] === yesterday) {
+      current = 1;
+      for (let index = 1; index < keys.length; index += 1) {
+        if (dayNumber(keys[index - 1]!) - dayNumber(keys[index]!) === 1) current += 1;
+        else break;
+      }
+    }
+
+    const ascending = [...keys].sort((a, b) => dayNumber(a) - dayNumber(b));
+    let longest = 0;
+    let run = 0;
+    for (let index = 0; index < ascending.length; index += 1) {
+      if (index === 0 || dayNumber(ascending[index]!) - dayNumber(ascending[index - 1]!) === 1) run += 1;
+      else run = 1;
+      longest = Math.max(longest, run);
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: { current, longest, today: keys.includes(today) },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getOnThisDay = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const user = req.user as userType;
+    const now = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Kolkata",
+      month: "numeric",
+      day: "numeric",
+    }).formatToParts(new Date());
+    const month = Number(now.find((part) => part.type === "month")?.value);
+    const day = Number(now.find((part) => part.type === "day")?.value);
+    const entries = await Entry.find({ userId: user._id }).sort({ createdAt: -1 }).lean();
+    const matches = entries.filter((entry) => {
+      const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone: "Asia/Kolkata",
+        month: "numeric",
+        day: "numeric",
+        year: "numeric",
+      }).formatToParts(entry.createdAt);
+      const entryMonth = Number(parts.find((part) => part.type === "month")?.value);
+      const entryDay = Number(parts.find((part) => part.type === "day")?.value);
+      const entryYear = Number(parts.find((part) => part.type === "year")?.value);
+      const thisYear = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Kolkata", year: "numeric" }).format(new Date()));
+      return entryMonth === month && entryDay === day && entryYear !== thisYear;
+    });
+    return res.status(200).json({ success: true, data: matches });
+  } catch (error) {
+    next(error);
+  }
+};
 
 export const createEntry = async (
   req: Request,
@@ -24,45 +117,14 @@ export const createEntry = async (
       });
     }
 
-    const { content, mood, lat, lng } = result.data;
+    const { content, mood, lat, lng, locationType, tags } = result.data;
 
-    const [geoLocationDataResponse, weatherDataResponse] = await Promise.all([
-      geoCoding(lat, lng),
-      getWeather(lat, lng),
-    ]);
-
-    const state = geoLocationDataResponse.address.state;
-    const place =
-      geoLocationDataResponse.address.county ??
-      geoLocationDataResponse.address.city ??
-      geoLocationDataResponse.address.town ??
-      geoLocationDataResponse.address.village ??
-      "";
-
-    const placeName = `${place} , ${state}`;
-
-    const tempC = weatherDataResponse?.main?.temp;
-    const condition = weatherDataResponse.weather[0]?.main;
-    const icon = weatherDataResponse.weather[0]?.icon;
-
-    const hour = new Date().getHours();
-    const sessionOfDay: sessionOfDayEnum = sessionRange(hour);
-
-    const userEntry = await Entry.create({
-      userId: _id,
-      content,
-      mood,
-      location: {
-        coordinates: [lng, lat],
-      },
-      placeName: placeName,
-      weather: {
-        tempC: tempC,
-        condition: condition ?? "",
-        icon: icon ?? "",
-      },
-      timeOfDay: sessionOfDay,
-    });
+    const userEntry = await createEntryRecord(
+      _id,
+      { content, mood, lat, lng, ...(locationType ? { locationType } : {}), ...(tags ? { tags } : {}) },
+      getWeather,
+      geoCoding,
+    );
 
     return res.status(201).json({
       success: true,
@@ -95,15 +157,39 @@ export const getEntries = async (
   next: NextFunction,
 ) => {
   try {
-    const { page, limit, mood } = req.query;
+    const { page, limit, mood, from, to, tag } = req.query;
     const user = req.user as userType;
 
     const filterObj: filterObjType = {
       userId: user._id,
     };
 
-    if (mood) {
-      filterObj.mood = Number(mood);
+    if (mood !== undefined) {
+      const moodNumber = Number(mood);
+      if (!Number.isInteger(moodNumber) || moodNumber < 1 || moodNumber > 5) {
+        return res.status(400).json({ success: false, message: "Mood must be between 1 and 5" });
+      }
+      filterObj.mood = moodNumber;
+    }
+    if (from || to) {
+      const createdAt: { $gte?: Date; $lte?: Date } = {};
+      if (from) {
+        const fromDate = new Date(String(from));
+        if (Number.isNaN(fromDate.getTime())) return res.status(400).json({ success: false, message: "Invalid from date" });
+        createdAt.$gte = fromDate;
+      }
+      if (to) {
+        const toDate = new Date(`${String(to)}T23:59:59.999+05:30`);
+        if (Number.isNaN(toDate.getTime())) return res.status(400).json({ success: false, message: "Invalid to date" });
+        createdAt.$lte = toDate;
+      }
+      if (createdAt.$gte && createdAt.$lte && createdAt.$gte > createdAt.$lte) {
+        return res.status(400).json({ success: false, message: "from cannot be after to" });
+      }
+      filterObj.createdAt = createdAt;
+    }
+    if (typeof tag === "string" && tag.trim()) {
+      filterObj.tags = tag.trim().toLowerCase();
     }
 
     const pageNum = page ? Number(page) : 1;
@@ -121,6 +207,31 @@ export const getEntries = async (
       totalEntries: userEntries.length,
       data: userEntries,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateEntry = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const currentUser = req.user as userType;
+    const result = updateEntryValidation.safeParse(req.body);
+    if (!result.success) return res.status(400).json({ success: false, message: "Invalid request payload", errors: result.error.issues });
+
+    const entry = await Entry.findById(req.params.id);
+    if (!entry) return res.status(404).json({ success: false, message: "Entry not found" });
+    if (entry.userId?.toString() !== currentUser._id.toString()) return res.status(403).json({ success: false, message: "Forbidden" });
+
+    if (result.data.content !== undefined) entry.content = result.data.content;
+    if (result.data.mood !== undefined) entry.mood = result.data.mood;
+    if (result.data.locationType !== undefined) entry.locationType = result.data.locationType;
+    if (result.data.tags !== undefined) entry.tags = [...new Set(result.data.tags.map((tag) => tag.trim().toLowerCase()).filter(Boolean))];
+    await entry.save();
+    return res.status(200).json({ success: true, message: "Entry updated successfully", data: entry });
   } catch (error) {
     next(error);
   }
@@ -204,7 +315,7 @@ export const getEntriesNearby = async (
 ) => {
   try {
     const { _id } = req.user as userType;
-    const { lat, lng, radius } = req.query;
+    const { lat, lng, radius, mood, from, to, tag } = req.query;
     if (!lat || !lng) {
       return res.status(400).json({
         success: false,
@@ -226,6 +337,20 @@ export const getEntriesNearby = async (
       });
     }
 
+    const query: Record<string, unknown> = { userId: new Types.ObjectId(_id) };
+    if (mood !== undefined) {
+      const moodNumber = Number(mood);
+      if (!Number.isInteger(moodNumber) || moodNumber < 1 || moodNumber > 5) return res.status(400).json({ success: false, message: "Mood must be between 1 and 5" });
+      query.mood = moodNumber;
+    }
+    if (from || to) {
+      const createdAt: { $gte?: Date; $lte?: Date } = {};
+      if (from) createdAt.$gte = new Date(String(from));
+      if (to) createdAt.$lte = new Date(`${String(to)}T23:59:59.999+05:30`);
+      query.createdAt = createdAt;
+    }
+    if (typeof tag === "string" && tag.trim()) query.tags = tag.trim().toLowerCase();
+
     const places = await Entry.aggregate([
       {
         $geoNear: {
@@ -237,9 +362,7 @@ export const getEntriesNearby = async (
           distanceField: "distance",
           maxDistance: Number(radius) || 5000,
           spherical: true,
-          query: {
-            userId: new Types.ObjectId(_id),
-          },
+          query,
         },
       },
       { $limit: 10 },
@@ -260,5 +383,8 @@ export default {
   getEntries,
   getSingleEntry,
   deleteEntry,
+  updateEntry,
+  getStreak,
+  getOnThisDay,
   getEntriesNearby,
 };
