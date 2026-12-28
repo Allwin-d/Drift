@@ -3,7 +3,7 @@ services:
     name: drift-server
     runtime: node
     rootDir: DriftFullStack/Server
-    buildCommand: npm install && npm run build
+    buildCommand: npm ci && NODE_OPTIONS=--max-old-space-size=512 npm run build
     startCommand: npm start
     envVars:
       - key: NODE_ENV
